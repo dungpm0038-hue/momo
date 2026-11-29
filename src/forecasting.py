@@ -17,13 +17,10 @@ import pandas as pd
 from statsmodels.tsa.holtwinters import SimpleExpSmoothing
 
 from src.analysis import detect_recurring_transactions, normalize_merchant_key
+from src.data_processing import compute_current_balance, is_dev_mode
+from src.formatting import format_daily_rate, format_vnd
 
 EXPENSE_CATEGORIES = ["Food", "Shopping", "Transport", "Bills", "Entertainment", "Other"]
-
-
-def _fmt_vnd_plain(amount: float) -> str:
-    sign = "-" if amount < 0 else ""
-    return f"{sign}{int(round(abs(amount))):,} ₫".replace(",", ".")
 
 
 def _fit_variable_daily_burn(daily_series: pd.Series) -> tuple[float, str, dict[str, float]]:
@@ -87,10 +84,9 @@ def forecast_cashflow(
     cur_ym = latest_date.strftime("%Y-%m")
     cur_month_df = df.loc[df["year_month"] == cur_ym].copy()
 
-    prior_balance = float(df.loc[df["year_month"] < cur_ym, "signed_amount"].sum())
     cur_month_income = float(cur_month_df.loc[cur_month_df["type"] == "income", "amount"].sum())
     cur_month_expense = float(cur_month_df.loc[cur_month_df["type"] == "expense", "amount"].sum())
-    current_balance = prior_balance + cur_month_income - cur_month_expense
+    current_balance = compute_current_balance(df)
 
     recurring_df = detect_recurring_transactions(df, fixed_expenses)
     recurring_keys = set(recurring_df["merchant"].map(normalize_merchant_key)) if not recurring_df.empty else set()
@@ -259,26 +255,37 @@ def forecast_cashflow(
         status_label = "Nguy cơ vượt ngân sách"
         status_variant = "danger"
     elif overrun_risk >= 45:
-        status_label = "Cần kiểm soát chi tiêu"
+        status_label = "Cần chú ý"
         status_variant = "warning"
     else:
-        status_label = "An toàn · On Track"
+        status_label = "Trong tầm kiểm soát"
         status_variant = "success"
 
     savings_vs_base_30d = float(timeline.iloc[-1]["scenario_balance"] - timeline.iloc[-1]["base_balance"])
 
+    if is_dev_mode():
+        first_point = (
+            f"Mô hình **{model_name}** ước tính tốc độ chi biến đổi khoảng **{format_daily_rate(base_daily_var)}** "
+            f"(sai số backtest MAE ~{format_daily_rate(backtest_metrics['mae_daily'])} trên {backtest_metrics['history_days']} ngày lịch sử)."
+        )
+    else:
+        first_point = (
+            f"Mức chi linh hoạt trung bình hiện khoảng **{format_daily_rate(base_daily_var)}** "
+            f"(dựa trên {backtest_metrics['history_days']} ngày dữ liệu gần nhất)."
+        )
+
     explanation_points = [
-        f"Mô hình **{model_name}** ước tính tốc độ chi biến đổi khoảng **{_fmt_vnd_plain(base_daily_var)}/ngày** (sai số backtest MAE ~{_fmt_vnd_plain(backtest_metrics['mae_daily'])}/ngày trên {backtest_metrics['history_days']} ngày lịch sử).",
-        f"Trong {remaining_eom_days} ngày còn lại của tháng {cur_ym}, tổng chi tháng dự kiến đạt **{_fmt_vnd_plain(proj_cur_month_expense_scen)}** so với hạn mức ngân sách **{_fmt_vnd_plain(monthly_budget)}**.",
-        f"Dự báo chi tiêu tháng tới khoảng **{_fmt_vnd_plain(next_month_expense_scen)}** (đã bao gồm **{_fmt_vnd_plain(recurring_monthly_scen)}** chi phí cố định & subscriptions).",
+        first_point,
+        f"Trong {remaining_eom_days} ngày còn lại của tháng {cur_ym[5:7]}/{cur_ym[:4]}, tổng chi tháng dự kiến đạt **{format_vnd(proj_cur_month_expense_scen)}** so với hạn mức ngân sách **{format_vnd(monthly_budget)}**.",
+        f"Dự báo chi tiêu tháng tới khoảng **{format_vnd(next_month_expense_scen)}** (đã bao gồm **{format_vnd(recurring_monthly_scen)}** chi phí cố định và gói định kỳ).",
     ]
     if extra_one_time_expense > 0:
         explanation_points.append(
-            f"Khoản dự kiến **{extra_expense_label} ({_fmt_vnd_plain(extra_one_time_expense)})** đưa số dư sau 30 ngày về mức **{_fmt_vnd_plain(float(timeline.iloc[-1]['scenario_balance']))}**."
+            f"Khoản dự kiến **{extra_expense_label} ({format_vnd(extra_one_time_expense)})** đưa số dư sau 30 ngày về mức **{format_vnd(float(timeline.iloc[-1]['scenario_balance']))}**."
         )
     elif savings_vs_base_30d > 50_000:
         explanation_points.append(
-            f"Kịch bản tối ưu hiện tại giúp bạn giữ lại thêm **{_fmt_vnd_plain(savings_vs_base_30d)}** trong 30 ngày tới!"
+            f"Kịch bản tối ưu hiện tại giúp bạn giữ lại thêm **{format_vnd(savings_vs_base_30d)}** trong 30 ngày tới!"
         )
 
     return {
