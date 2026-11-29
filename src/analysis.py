@@ -45,6 +45,26 @@ def get_previous_month(df: pd.DataFrame, selected_month: str) -> str | None:
     return months[idx - 1] if idx > 0 else None
 
 
+def _shift_year_month(ym: str, delta_months: int) -> str:
+    y, m = int(ym[:4]), int(ym[5:7])
+    total = (y * 12 + (m - 1)) + delta_months
+    ny, nm = divmod(total, 12)
+    return f"{ny:04d}-{nm + 1:02d}"
+
+
+def _resolve_analysis_months(df: pd.DataFrame, selected_month: str) -> tuple[list[str] | None, list[str]]:
+    """Return `(active_months_or_None, prev_months)` supporting `'ALL'`, `'LAST3'`, and `'YYYY-MM'`."""
+    if df is None or df.empty or selected_month == "ALL":
+        return None, []
+    if selected_month == "LAST3":
+        anchor = str(df["year_month"].dropna().max())
+        active = [_shift_year_month(anchor, -i) for i in range(3)]
+        prev = [_shift_year_month(anchor, -i) for i in range(3, 6)]
+        return active, prev
+    prev_m = get_previous_month(df, selected_month)
+    return [selected_month], ([prev_m] if prev_m else [])
+
+
 def _next_due_from_day(latest_date: pd.Timestamp, due_day: int) -> pd.Timestamp:
     """Next calendar occurrence of `due_day` strictly after `latest_date`."""
     year, month = latest_date.year, latest_date.month
@@ -164,7 +184,8 @@ def detect_anomalies(df: pd.DataFrame, selected_month: str) -> pd.DataFrame:
     """Statistical IQR + Z-score anomaly detection per category (excluding fixed recurring bills)."""
     cols = ["date", "description", "category", "amount", "cat_avg", "ratio", "z_score", "reason"]
     exp_all = df.loc[df["type"] == "expense"].copy()
-    cur_exp = exp_all.copy() if selected_month == "ALL" else exp_all.loc[exp_all["year_month"] == selected_month].copy()
+    active_months, _ = _resolve_analysis_months(df, selected_month)
+    cur_exp = exp_all.copy() if active_months is None else exp_all.loc[exp_all["year_month"].isin(active_months)].copy()
     if cur_exp.empty:
         return pd.DataFrame(columns=cols)
 
@@ -208,7 +229,7 @@ def detect_anomalies(df: pd.DataFrame, selected_month: str) -> pd.DataFrame:
                     "cat_avg": round(mean_val),
                     "ratio": round(ratio, 1),
                     "z_score": round(z_score, 2),
-                    "reason": f"Cao gấp {ratio:.1f}x mức trung bình nhóm {vi_cat} (Z={z_score:.1f})",
+                    "reason": f"Cao gấp {ratio:.1f} lần mức trung bình nhóm {vi_cat}",
                 }
             )
 
@@ -220,7 +241,8 @@ def detect_anomalies(df: pd.DataFrame, selected_month: str) -> pd.DataFrame:
 def detect_micro_spending(df: pd.DataFrame, selected_month: str, threshold: float = 100_000) -> dict[str, Any]:
     """Identify small repeating expenses (<= 100,000 VND) that quietly drain monthly cash ('Latte Factor')."""
     exp = df.loc[df["type"] == "expense"].copy()
-    cur_exp = exp.copy() if selected_month == "ALL" else exp.loc[exp["year_month"] == selected_month].copy()
+    active_months, _ = _resolve_analysis_months(df, selected_month)
+    cur_exp = exp.copy() if active_months is None else exp.loc[exp["year_month"].isin(active_months)].copy()
     total_exp = float(cur_exp["amount"].sum())
 
     micro = cur_exp.loc[cur_exp["amount"] <= threshold].copy()
@@ -263,10 +285,11 @@ def analyze_spending(
     selected_month: str,
     fixed_expenses: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Run full Member 2 Spending Behavior Analysis for a selected month or entire history."""
+    """Run full Member 2 Spending Behavior Analysis for a selected month, LAST3, or entire history."""
     cur_exp = df.loc[df["type"] == "expense"].copy()
-    if selected_month != "ALL":
-        cur_exp = cur_exp.loc[cur_exp["year_month"] == selected_month].copy()
+    active_months, prev_months = _resolve_analysis_months(df, selected_month)
+    if active_months is not None:
+        cur_exp = cur_exp.loc[cur_exp["year_month"].isin(active_months)].copy()
 
     total_exp = float(cur_exp["amount"].sum())
     if cur_exp.empty:
@@ -280,9 +303,8 @@ def analyze_spending(
         )
         breakdown["share_pct"] = (breakdown["amount"] / total_exp * 100.0) if total_exp > 0 else 0.0
 
-        prev_month = get_previous_month(df, selected_month) if selected_month != "ALL" else None
-        if prev_month:
-            prev_exp = df.loc[(df["type"] == "expense") & (df["year_month"] == prev_month)]
+        if prev_months:
+            prev_exp = df.loc[(df["type"] == "expense") & (df["year_month"].isin(prev_months))]
             prev_map = prev_exp.groupby("category")["amount"].sum().to_dict()
             breakdown["prev_amount"] = breakdown["category"].map(lambda c: float(prev_map.get(c, 0.0)))
             breakdown["change_pct"] = np.where(

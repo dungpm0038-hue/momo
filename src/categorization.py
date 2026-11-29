@@ -8,6 +8,8 @@ benchmarking (Logistic Regression vs Random Forest).
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from functools import lru_cache
 from typing import Any
 
@@ -248,14 +250,99 @@ TRAINING_CORPUS: list[tuple[str, str]] = [
     ("Gửi bưu phẩm chuyển phát nhanh về quê", "Other"),
 ]
 
-HIGH_PRECISION_RULES: list[tuple[str, list[str]]] = [
-    ("Food", ["grabfood", "shopeefood", "befood", "baemin", "highlands", "phúc long", "phuc long", "katinat", "mixue", "cơm ", "phở ", "bún ", "lẩu ", "winmart", "circle k"]),
-    ("Bills", ["thuê phòng", "thue phong", "tiền trọ", "tiền điện", "điện nước", "internet fpt", "viettel", "mobifone", "vinaphone", "4g", "5g", "evn"]),
-    ("Entertainment", ["spotify", "netflix", "icloud", "youtube premium", "cgv", "lotte cinema", "galaxy cinema", "boardgame", "bida", "karaoke", "steam"]),
-    ("Transport", ["grabbike", "grabcar", "xanh sm", "petrolimex", "đổ xăng", "xe buýt", "metro", "gửi xe"]),
-    ("Shopping", ["shopee", "tiktok shop", "lazada", "tiki", "uniqlo", "zara", "h&m", "skincare"]),
-    ("Other", ["fahasa", "giáo trình", "học phí", "lệ phí thi", "30shine", "cắt tóc", "long châu", "pharmacity", "nhà thuốc", "quà tặng"]),
+# Priority-ordered semantic disambiguation rules (evaluated on normalized unaccented word-padded text
+# so BOTH accented Vietnamese, unaccented bank transfer memos, and colloquial abbreviations match!)
+# NOTE: Food delivery ('grabfood', 'shopeefood') intentionally precedes generic 'grab' / 'shopee'.
+SEMANTIC_DISAMBIGUATION_RULES: list[tuple[str, tuple[str, ...]]] = [
+    (
+        "Food",
+        (
+            "grabfood", "shopeefood", "befood", "baemin", "gofood",
+            "highlands", "phuc long", "katinat", "starbucks", "the coffee house", "cheese coffee",
+            "mixue", "gong cha", "koi the", "tocotoco", "phe la",
+            "haidilao", "gogi", "kichi", "manwah", "kfc", "lotteria", "jollibee", "pizza",
+            "winmart", "circle k", "gs25", "familymart", "bach hoa xanh", "di cho", "sieu thi",
+            "an sang", "an trua", "an toi", "an dem", "an vat", "an uong", "an pho", "an bun", "an com", "an lau", "an nuong",
+            "tien an", "di an", "an$",
+            "pho ", "pho$", "bun ", "bun$", "com tam", "com ga", "com suon", "com trua", "com van phong", "com binh dan",
+            "banh mi", "banh cuon", "banh trang", "hu tieu", "mi cay", "mi quang", "chao ", "xoi ",
+            "tra sua", "tra dao", "ca phe", "cafe", "coffee", " cf ", "lau ", "nuong bbq", "nhau ", "bia ",
+        ),
+    ),
+    (
+        "Bills",
+        (
+            "thue phong", "thue nha", "tien tro", "phong tro", "tien phong", "tien nha", "chu tro", "chu nha",
+            "tien dien", "dien nuoc", "tien nuoc", "evn", "hoa don dien", "hoa don nuoc",
+            "internet", "wifi", "cap quang", "fpt telecom", "cuoc fpt", "vnpt", "viettel", "mobifone", "vinaphone",
+            "4g", "5g", "nap dt", "nap dien thoai", "the cao", "cuoc di dong", "tra sau",
+            "tien rac", "phi quan ly", "phi chung cu", "tien gas", "truyen hinh cap", "the tin dung", "tra gop",
+        ),
+    ),
+    (
+        "Entertainment",
+        (
+            "spotify", "netflix", "icloud", "youtube premium", "apple music", "vieon", "fpt play", "chatgpt plus",
+            "cgv", "lotte cinema", "galaxy cinema", "beta cinema", "bhd star", "xem phim", "ve phim",
+            "boardgame", "bida", "bi a", "karaoke", "hat karaoke", "steam", "nap game", "quan net", "choi game",
+            "cau long", "san bong", "bong da", "pickeball", "pickleball", "gym", "yoga", "bowling",
+            "concert", "liveshow", "trien lam", "du lich", "cam trai", "homestay",
+        ),
+    ),
+    (
+        "Transport",
+        (
+            "grabbike", "grabcar", "grab ", "xanh sm", "xanhsm", "bebike", "becar", "gojek", "uber",
+            "mai linh", "vinasun", "taxi", "xe om", "dat xe", "cuoc xe",
+            "petrolimex", "pvoil", "do xang", "xang ", "xang$", "dau diesel",
+            "xe buyt", "xe bus", "metro", "tau dien", "ve xe", "phuong trang", "ve tau", "ve may bay",
+            "gui xe", "bai xe", "giu xe", "thay nhot", "sua xe", "rua xe", "va lop", "va xe", "bao duong xe",
+            "vetc", "epass", "tram thu phi",
+        ),
+    ),
+    (
+        "Shopping",
+        (
+            "shopee", "tiktok shop", "tiktokshop", "lazada", "tiki", "sendo", "taobao",
+            "uniqlo", "zara", "h&m", "routine", "coolmate", "yody",
+            "cellphones", "the gioi di dong", "tgdd", "fpt shop", "phong vu", "gearvn",
+            "guardian", "hasaki", "watsons", "sociolla", "skincare", "my pham", "son moi", "kem chong nang", "sua rua mat",
+            "quan ao", "mua ao", "ao thun", "ao khoac", "so mi", "quan jean", "giay ", "sneaker", "dep ",
+            "tui xach", "balo", "tai nghe", "ban phim", "chuot ", "op lung", "sac du phong", "cap sac", "do gia dung",
+        ),
+    ),
+    (
+        "Other",
+        (
+            "fahasa", "nha sach", "giao trinh", "hoc phi", "le phi", "toeic", "ielts", "coursera", "udemy", "khoa hoc",
+            "in an", "photocopy", "van phong pham",
+            "30shine", "cat toc", "goi dau", "tiem toc", "barber",
+            "long chau", "pharmacity", "an khang", "nha thuoc", "mua thuoc", "thuoc cam", "vitamin",
+            "kham benh", "benh vien", "phong kham", "nha khoa", "kham rang",
+            "qua tang", "sinh nhat", "mung cuoi", "phong bi", "dam cuoi", "lich su", "li xi",
+            "quy lop", "quy nhom", "tu thien", "ung ho", "quyen gop",
+            "giat ui", "giat say", "sua laptop", "ve sinh laptop", "buu dien", "chuyen phat",
+            "tra no", "cho vay", "cho muon", " vay ", "vay$", " muon ", "muon$", "bieu ", "bắn cho", "ban cho",
+        ),
+    ),
 ]
+
+
+def strip_vietnamese_accents(text: str) -> str:
+    """Convert Vietnamese string to lowercase ASCII (preserving word spacing) for robust matching."""
+    s = str(text or "").replace("đ", "d").replace("Đ", "D")
+    nfd = unicodedata.normalize("NFD", s)
+    no_marks = "".join(ch for ch in nfd if unicodedata.category(ch) != "Mn")
+    return re.sub(r"\s+", " ", no_marks.lower()).strip()
+
+
+def _matches_rule_token(padded_ascii: str, raw_ascii: str, token: str) -> bool:
+    if token.endswith("$"):
+        stem = token[:-1].strip()
+        return raw_ascii.endswith(f" {stem}") or raw_ascii == stem
+    if token.startswith(" ") or token.endswith(" "):
+        return token in padded_ascii
+    return bool(re.search(rf"(?<![a-z0-9]){re.escape(token)}(?![a-z0-9])", raw_ascii))
 
 
 def _build_vectorizer() -> FeatureUnion:
@@ -300,19 +387,22 @@ def predict_single_transaction(description: str, tx_type: str = "expense") -> tu
     if tx_type == "income":
         return "Income", 1.0, "Rule (Income)"
 
-    text_lower = f" {str(description).lower().strip()} "
+    raw_desc = str(description or "").strip()
+    raw_ascii = strip_vietnamese_accents(raw_desc)
+    padded_ascii = f" {raw_ascii} "
+
     clf = get_trained_classifier()
-    probs = clf.predict_proba([str(description)])[0]
+    probs = clf.predict_proba([raw_desc])[0]
     classes = list(clf.classes_)
     best_idx = int(np.argmax(probs))
-    ml_label = classes[best_idx]
+    ml_label = str(classes[best_idx])
     ml_conf = float(probs[best_idx])
 
-    for rule_cat, keywords in HIGH_PRECISION_RULES:
-        if any(kw in text_lower for kw in keywords):
+    for rule_cat, tokens in SEMANTIC_DISAMBIGUATION_RULES:
+        if any(_matches_rule_token(padded_ascii, raw_ascii, tok) for tok in tokens):
             if rule_cat == ml_label:
-                return ml_label, min(0.99, max(ml_conf, 0.94)), "ML + Rule Agreement"
-            return rule_cat, max(0.92, ml_conf), "Hybrid Rule Override"
+                return ml_label, min(0.99, max(ml_conf, 0.95)), "ML + Semantic Agreement"
+            return rule_cat, max(0.93, ml_conf), "Semantic NLU + ML"
 
     return ml_label, round(ml_conf, 3), "Scikit-learn ML"
 
