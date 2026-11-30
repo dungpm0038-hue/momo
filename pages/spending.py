@@ -186,35 +186,38 @@ def _inject_spending_scoped_css(theme_mode: str) -> None:
             width: 100%;
             overflow-x: auto;
             overflow-y: auto;
-            max-height: 235px;
-            border-top: 1px solid {p['border']};
+            max-height: 270px;
+            border: 1px solid {p['border']};
+            border-radius: 10px;
             background: transparent;
-            margin-top: 4px;
+            margin-top: 8px;
         }}
         .cg-sp-table {{
             width: 100%;
-            border-collapse: collapse;
+            border-collapse: separate;
+            border-spacing: 0;
             font-size: 0.82rem;
         }}
         .cg-sp-table thead th {{
             position: sticky;
             top: 0;
-            z-index: 1;
-            background: {p['surface']};
+            z-index: 2;
+            background: {p['surface_alt']};
             color: {p['muted']};
             font-size: 0.69rem;
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.04em;
-            padding: 8px 10px;
-            border-bottom: 1px solid {p['border']};
+            padding: 9px 11px;
+            box-shadow: inset 0 -1px 0 {p['border']};
             text-align: left;
             white-space: nowrap;
         }}
         .cg-sp-table tbody td {{
-            padding: 8.5px 10px;
+            padding: 8.5px 11px;
             border-bottom: 1px solid {p['border']};
             color: {p['ink']};
+            vertical-align: middle;
             transition: background-color 140ms ease;
         }}
         .cg-sp-table tbody tr:last-child td {{
@@ -394,14 +397,14 @@ def _inject_spending_scoped_css(theme_mode: str) -> None:
             background-color: {pink_soft_bg} !important;
             border: 1px solid {pink_soft_border} !important;
             color: {pink_soft_ink} !important;
-            font-size: 0.69rem !important;
+            font-size: 0.76rem !important;
             font-weight: 700 !important;
-            padding: 0.22rem 0.42rem !important;
-            min-height: 32px !important;
+            padding: 0.28rem 0.68rem !important;
+            min-height: 34px !important;
             width: 100% !important;
             box-shadow: none !important;
             white-space: nowrap !important;
-            gap: 2px !important;
+            gap: 4px !important;
         }}
         main div[data-testid="stElementContainer"]:has(.cg-sp-pink-pill-marker) + div[data-testid="stElementContainer"] button:hover,
         main div[data-testid="stElementContainer"]:has(.cg-sp-pink-pill-marker) + div[data-testid="stElementContainer"] div[data-testid="stPopover"] button:hover {{
@@ -413,7 +416,7 @@ def _inject_spending_scoped_css(theme_mode: str) -> None:
         main div[data-testid="stElementContainer"]:has(.cg-sp-pink-pill-marker) + div[data-testid="stElementContainer"] div[data-testid="stPopover"] button * {{
             color: {pink_soft_ink} !important;
             fill: {pink_soft_ink} !important;
-            font-size: 0.69rem !important;
+            font-size: 0.76rem !important;
             font-weight: 700 !important;
             white-space: nowrap !important;
             overflow: visible !important;
@@ -1041,7 +1044,7 @@ def _render_anomalies_blush_card(
         }
 
         if total_cnt > 0 and len(ignored_in_period) > 0:
-            h_left, h_right = st.columns([1.35, 1.55], vertical_alignment="center")
+            h_left, h_right = st.columns([2.1, 1.4], vertical_alignment="center")
             with h_left:
                 ic_warn = icon_svg("alert_triangle", color=p["warning"], size=16)
                 st.markdown(
@@ -1132,7 +1135,7 @@ def _render_anomalies_blush_card(
 
             with st.container(border=True):
                 st.markdown('<span class="cg-sp-marker cg-sp-anom-row-marker"></span>', unsafe_allow_html=True)
-                c_main, c_cat_act, c_ign_act = st.columns([3.04, 1.12, 0.92], gap="small", vertical_alignment="center")
+                c_main, c_cat_act, c_ign_act = st.columns([5.2, 1.15, 0.95], gap="small", vertical_alignment="center")
                 with c_main:
                     st.markdown(
                         f'<div class="cg-sp-anom-inline">'
@@ -1227,13 +1230,13 @@ def _render_micro_spending_compact_card(
     theme_mode: str,
     lang: str,
 ) -> None:
-    """Bottom-Middle (~25% width): Compact summary card with circular pink chevron toggle for details."""
+    """Bottom-Left (50% width): Frequent micro-spending summary + habit chips + default 5-row table."""
     p = get_palette(theme_mode)
     cnt = int(micro.get("count", 0))
     tot = float(micro.get("total", 0.0))
     shr = float(micro.get("share_pct", 0.0))
     avg_val = (tot / cnt) if cnt > 0 else 0.0
-    is_open = bool(st.session_state.get("sp_micro_open", False))
+    is_open = bool(st.session_state.get("sp_micro_open", True))
 
     with st.container(border=True):
         st.markdown('<span class="cg-sp-marker cg-sp-compact-card-marker"></span>', unsafe_allow_html=True)
@@ -1250,13 +1253,19 @@ def _render_micro_spending_compact_card(
             else t("sp_micro_empty", lang)
         )
         avg_tip = f"{t('sp_micro_kpi_avg', lang)}: {format_vnd(avg_val)}" if cnt > 0 else ""
+        avg_pill = (
+            f' <span class="ml-pill ml-pill-neutral" style="margin-left:6px;">{html.escape(avg_tip)}</span>'
+            if avg_tip
+            else ""
+        )
 
-        c_sum, c_chev = st.columns([4.2, 1.0], vertical_alignment="center")
+        c_sum, c_chev = st.columns([4.8, 0.8], vertical_alignment="center")
         with c_sum:
             st.markdown(
                 f'<div title="{html.escape(avg_tip)}">'
                 f'<div class="cg-sp-big-num">{html.escape(format_vnd(tot))}</div>'
-                f'<div class="cg-sp-sub-meta">{html.escape(sub_txt)}</div>'
+                f'<div class="cg-sp-sub-meta" style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;">'
+                f'<span>{html.escape(sub_txt)}</span>{avg_pill}</div>'
                 f'</div>',
                 unsafe_allow_html=True,
             )
@@ -1273,7 +1282,7 @@ def _render_micro_spending_compact_card(
                 st.session_state["sp_micro_open"] = not is_open
                 st.rerun()
 
-        if is_open and cnt > 0 and not micro_tx_df.empty:
+        if cnt > 0:
             hdf = micro.get("top_habits", pd.DataFrame())
             if hdf is not None and not hdf.empty:
                 chips_html = "".join(
@@ -1285,8 +1294,9 @@ def _render_micro_spending_compact_card(
                 )
                 st.markdown(f'<div class="cg-sp-habit-strip">{chips_html}</div>', unsafe_allow_html=True)
 
+        if is_open and cnt > 0 and not micro_tx_df.empty:
             limit_key = f"sp_micro_limit_{selected_month}"
-            cur_limit = int(st.session_state.get(limit_key, 10))
+            cur_limit = int(st.session_state.get(limit_key, 5))
             shown_df = micro_tx_df.iloc[:cur_limit]
             h_dt = "Ngày" if lang == "vi" else "Date"
             h_ds = "Giao dịch" if lang == "vi" else "Transaction"
@@ -1296,24 +1306,28 @@ def _render_micro_spending_compact_card(
             for _, mr in shown_df.iterrows():
                 c_raw = str(mr["category"])
                 c_col = category_color(c_raw)
+                desc_txt = str(mr["description"])
+                cat_txt = cat_label(c_raw, lang)
                 tx_rows_html.append(
                     f"<tr>"
-                    f"<td style='white-space:nowrap;color:{p['muted']};'>{html.escape(format_date(mr['date']))}</td>"
-                    f"<td style='font-weight:500;'><span class='cg-sp-cat-dot' style='background:{c_col};'></span>{html.escape(str(mr['description']))}</td>"
-                    f"<td class='ml-num' style='text-align:right;font-weight:600;white-space:nowrap;'>{html.escape(format_vnd(mr['amount']))}</td>"
+                    f"<td style='width:92px;white-space:nowrap;color:{p['muted']};'>{html.escape(format_date(mr['date']))}</td>"
+                    f"<td style='font-weight:500;' title='{html.escape(desc_txt)} ({html.escape(cat_txt)})'>"
+                    f"<span class='cg-sp-cat-dot' style='background:{c_col};'></span>{html.escape(desc_txt)}</td>"
+                    f"<td class='ml-num' style='width:108px;text-align:right;font-weight:600;white-space:nowrap;'>{html.escape(format_vnd(mr['amount']))}</td>"
                     f"</tr>"
                 )
 
             st.markdown(
-                f"<div class='cg-sp-table-wrap' style='max-height:260px;'><table class='cg-sp-table'>"
-                f"<thead><tr><th>{h_dt}</th><th>{h_ds}</th><th style='text-align:right;'>{h_am}</th></tr></thead>"
+                f"<div class='cg-sp-table-wrap'><table class='cg-sp-table'>"
+                f"<thead><tr><th style='width:92px;'>{h_dt}</th><th>{h_ds}</th><th style='width:108px;text-align:right;'>{h_am}</th></tr></thead>"
                 f"<tbody>{''.join(tx_rows_html)}</tbody></table></div>",
                 unsafe_allow_html=True,
             )
 
             remaining = len(micro_tx_df) - len(shown_df)
-            if remaining > 0 or cur_limit > 10:
-                b_more, b_less = st.columns(2)
+            if remaining > 0 or cur_limit > 5:
+                st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+                b_more, b_less = st.columns(2, gap="small")
                 with b_more:
                     if remaining > 0 and st.button(
                         t("sp_micro_show_more", lang).format(rem=remaining),
@@ -1323,12 +1337,12 @@ def _render_micro_spending_compact_card(
                         st.session_state[limit_key] = cur_limit + 10
                         st.rerun()
                 with b_less:
-                    if cur_limit > 10 and st.button(
+                    if cur_limit > 5 and st.button(
                         t("sp_micro_collapse_list", lang),
                         key=f"sp_micro_less_{selected_month}",
                         width="stretch",
                     ):
-                        st.session_state[limit_key] = 10
+                        st.session_state[limit_key] = 5
                         st.rerun()
 
 
@@ -1422,7 +1436,7 @@ def _render_fixed_expenses_section(
 
         disp_monthly = format_vnd(recurring_monthly_total, compact=(recurring_monthly_total >= 10_000_000))
         if user:
-            c_tot, c_cta = st.columns([0.95, 1.49], gap="small", vertical_alignment="center")
+            c_tot, c_cta = st.columns([1.45, 1.15], gap="small", vertical_alignment="center")
             with c_tot:
                 st.markdown(
                     f'<div title="{html.escape(format_vnd(recurring_monthly_total))}">'
@@ -1455,6 +1469,14 @@ def _render_fixed_expenses_section(
             )
 
         if recurring_df is None or recurring_df.empty:
+            if not st.session_state.get("sp_show_add_fixed_form", False):
+                _render_empty_box(
+                    t("sp_fixed_empty", lang),
+                    "",
+                    icon_name="calendar",
+                    theme_mode=theme_mode,
+                    compact=True,
+                )
             return
 
         st.markdown("<div style='height:6px;'></div>", unsafe_allow_html=True)
@@ -1487,7 +1509,7 @@ def _render_fixed_expenses_section(
 
             if is_manual and user and pd.notna(fixed_id):
                 fid = int(fixed_id)
-                c_item, c_edit, c_del = st.columns([4.5, 0.65, 0.65], gap="small", vertical_alignment="center")
+                c_item, c_edit, c_del = st.columns([6.0, 0.52, 0.52], gap="small", vertical_alignment="center")
                 with c_item:
                     st.markdown(item_card_html, unsafe_allow_html=True)
                 with c_edit:
@@ -1699,20 +1721,24 @@ def render(
 
     st.markdown("<div style='height:16px;'></div>", unsafe_allow_html=True)
 
-    # 5. Bottom 3-Card Single Horizontal Row (`[2.1, 1.0, 1.0]` matching target mockup)
+    # 5. Bottom 2-Row Balanced Layout:
+    #    Row A (Full-Width): Detected Anomalies
+    #    Row B (50% / 50%): Frequent Micro-Spending | Fixed Monthly Expenses
     cur_period_df = filter_by_month(df, selected_month)
     cur_exp_df = cur_period_df.loc[cur_period_df["type"] == "expense"].copy() if not cur_period_df.empty else pd.DataFrame()
     micro_tx_df = extract_micro_transactions(df, selected_month)
 
-    b_anom, b_micro, b_fixed = st.columns([2.12, 0.92, 1.24], gap="medium")
-    with b_anom:
-        _render_anomalies_blush_card(
-            anomalies_df=anomalies_df,
-            cur_exp_df=cur_exp_df,
-            user=user,
-            theme_mode=theme_mode,
-            lang=lang,
-        )
+    _render_anomalies_blush_card(
+        anomalies_df=anomalies_df,
+        cur_exp_df=cur_exp_df,
+        user=user,
+        theme_mode=theme_mode,
+        lang=lang,
+    )
+
+    st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
+
+    b_micro, b_fixed = st.columns([1.0, 1.0], gap="medium")
     with b_micro:
         _render_micro_spending_compact_card(
             micro=micro,

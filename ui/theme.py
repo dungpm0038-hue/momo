@@ -759,11 +759,8 @@ def inject_global_css(theme_mode: str = "light", show_sidebar: bool = True) -> N
         div[data-baseweb="input"],
         div[data-baseweb="base-input"],
         div[data-baseweb="textarea"],
-        div[data-baseweb="select"],
-        div[data-baseweb="input"] > div,
-        div[data-baseweb="base-input"] > div,
-        div[data-baseweb="textarea"] > div,
-        div[data-baseweb="select"] > div {{
+        div[data-baseweb="select"] > div,
+        div[data-testid="stNumberInputContainer"] {{
             background-color: {input_bg} !important;
             color: var(--ml-ink) !important;
             border-color: var(--ml-border-strong) !important;
@@ -771,14 +768,22 @@ def inject_global_css(theme_mode: str = "light", show_sidebar: bool = True) -> N
             box-shadow: none !important;
             transition: border-color 160ms ease, box-shadow 160ms ease;
         }}
+        div[data-baseweb="input"] > div,
+        div[data-baseweb="base-input"] > div,
+        div[data-baseweb="textarea"] > div {{
+            background-color: transparent !important;
+            color: var(--ml-ink) !important;
+            border-color: transparent !important;
+        }}
         div[data-baseweb="input"]:focus-within,
         div[data-baseweb="textarea"]:focus-within,
-        div[data-baseweb="select"]:focus-within > div {{
+        div[data-baseweb="select"]:focus-within > div,
+        div[data-testid="stNumberInputContainer"]:focus-within {{
             border-color: var(--ml-primary) !important;
             box-shadow: 0 0 0 2px rgba(219, 39, 119, 0.20) !important;
         }}
         input, textarea, select {{
-            background-color: {input_bg} !important;
+            background-color: transparent !important;
             color: var(--ml-ink) !important;
             caret-color: var(--ml-primary) !important;
             -webkit-text-fill-color: var(--ml-ink) !important;
@@ -796,15 +801,32 @@ def inject_global_css(theme_mode: str = "light", show_sidebar: bool = True) -> N
             opacity: 1 !important;
             -webkit-text-fill-color: {placeholder_color} !important;
         }}
-        main div[data-baseweb="select"] div,
-        main div[data-baseweb="select"] > div * {{
-            background-color: {input_bg} !important;
+        /* Apply dark/light select & multiselect styling everywhere (main, stDialog, stPopoverBody) without breaking tags */
+        div[data-baseweb="select"] > div > div,
+        div[data-baseweb="select"] > div > div > div:not([role="button"]),
+        div[data-baseweb="select"] input {{
+            background-color: transparent !important;
         }}
-        main div[data-baseweb="select"] span,
-        main div[data-baseweb="select"] div[value],
-        main div[data-baseweb="select"] svg {{
+        div[data-baseweb="select"] span[data-baseweb="tag"] {{
+            background-color: #C2185B !important;
+            color: #FFFFFF !important;
+            border-radius: 7px !important;
+        }}
+        div[data-baseweb="select"] span[data-baseweb="tag"] span,
+        div[data-baseweb="select"] span[data-baseweb="tag"] svg {{
+            color: #FFFFFF !important;
+            fill: #FFFFFF !important;
+        }}
+        div[data-baseweb="select"] span:not([data-baseweb="tag"] *):not([data-baseweb="tag"]),
+        div[data-baseweb="select"] div[value],
+        div[data-baseweb="select"] svg:not([data-baseweb="tag"] svg) {{
             color: var(--ml-ink) !important;
             fill: var(--ml-muted) !important;
+        }}
+        div[data-baseweb="select"] [role="button"][aria-label*="Clear"],
+        div[data-baseweb="select"] [role="button"][aria-label*="Delete"] {{
+            background-color: transparent !important;
+            color: var(--ml-muted) !important;
         }}
         /* High-specificity Sidebar Selectbox & Label overrides (frosted plum glass in both Light & Dark!) */
         html body section[data-testid="stSidebar"] div[data-baseweb="select"],
@@ -1094,6 +1116,29 @@ def inject_global_css(theme_mode: str = "light", show_sidebar: bool = True) -> N
             border-color: var(--ml-border-strong) !important;
             color: var(--ml-ink) !important;
         }}
+        div[data-testid="stFileUploaderDropzone"] small,
+        div[data-testid="stFileUploaderDropzone"] span,
+        div[data-testid="stFileUploaderDropzone"] div {{
+            color: var(--ml-ink-sec) !important;
+        }}
+        div[data-testid="stFileUploaderDropzone"] button {{
+            background-color: {btn_bg} !important;
+            color: var(--ml-ink) !important;
+            border: 1px solid var(--ml-border-strong) !important;
+        }}
+        div[data-testid="stNumberInputContainer"],
+        div[data-testid="stNumberInputContainer"] > div {{
+            background-color: {input_bg} !important;
+            border-color: var(--ml-border-strong) !important;
+        }}
+        div[data-testid="stPopoverBody"] [data-testid="stMarkdownContainer"] p,
+        div[data-testid="stPopoverBody"] [data-testid="stWidgetLabel"] p,
+        div[data-testid="stPopoverBody"] label {{
+            color: var(--ml-ink) !important;
+        }}
+        div[data-testid="stPopoverBody"] [data-testid="stCaptionContainer"] p {{
+            color: var(--ml-muted) !important;
+        }}
         div[data-testid="stChatMessage"] {{
             background-color: var(--ml-surface) !important;
             border: 1px solid var(--ml-border) !important;
@@ -1109,11 +1154,51 @@ def inject_global_css(theme_mode: str = "light", show_sidebar: bool = True) -> N
         div[data-testid="stExpander"] summary p {{
             color: var(--ml-ink) !important;
         }}
+        /* Streamlit 1.67 Modal/Dialog Portal (`div[data-testid="stDialog"] > div` holds bgColor; inner Dialog is `<section role="dialog">`) */
+        div[data-testid="stDialog"] {{
+            background-color: {'rgba(5, 3, 12, 0.72)' if is_dark else 'rgba(15, 23, 42, 0.42)'} !important;
+        }}
+        div[data-testid="stDialog"] > div,
+        div[data-testid="stDialog"] [role="dialog"],
+        div[data-testid="stDialog"] section[role="dialog"],
         div[data-testid="stDialog"] div[role="dialog"] {{
             background-color: var(--ml-surface) !important;
             color: var(--ml-ink) !important;
-            border: 1px solid var(--ml-border-strong) !important;
+            border-color: var(--ml-border-strong) !important;
             border-radius: 16px !important;
+        }}
+        div[data-testid="stDialog"] > div {{
+            border: 1px solid var(--ml-border-strong) !important;
+            box-shadow: 0 24px 60px -12px rgba(0, 0, 0, {0.72 if is_dark else 0.24}) !important;
+        }}
+        div[data-testid="stDialog"] h1,
+        div[data-testid="stDialog"] h2,
+        div[data-testid="stDialog"] h3,
+        div[data-testid="stDialog"] h4,
+        div[data-testid="stDialog"] [data-testid="stHeadingWithActionElements"] *,
+        div[data-testid="stDialog"] [data-testid="stWidgetLabel"] p,
+        div[data-testid="stDialog"] [data-testid="stWidgetLabel"] label {{
+            color: var(--ml-ink) !important;
+        }}
+        div[data-testid="stDialog"] [data-testid="stCaptionContainer"] p {{
+            color: var(--ml-muted) !important;
+        }}
+        div[data-testid="stDialog"] a {{
+            color: var(--ml-primary) !important;
+        }}
+        div[data-testid="stDialog"] button[aria-label="Close"] {{
+            color: var(--ml-ink) !important;
+            background: transparent !important;
+            border-radius: 8px !important;
+        }}
+        div[data-testid="stDialog"] button[aria-label="Close"]:hover {{
+            color: var(--ml-primary) !important;
+            background: var(--ml-primary-soft) !important;
+        }}
+        div[data-testid="stForm"] {{
+            background-color: var(--ml-surface-alt) !important;
+            border-color: var(--ml-border) !important;
+            border-radius: 14px !important;
         }}
         button[data-testid="stNumberInputStepUp"],
         button[data-testid="stNumberInputStepDown"] {{
@@ -1121,9 +1206,60 @@ def inject_global_css(theme_mode: str = "light", show_sidebar: bool = True) -> N
             color: var(--ml-ink) !important;
             border-color: var(--ml-border-strong) !important;
         }}
+        button[data-testid="stNumberInputStepUp"] svg,
+        button[data-testid="stNumberInputStepDown"] svg {{
+            fill: var(--ml-ink) !important;
+            color: var(--ml-ink) !important;
+        }}
+        /* Bottom Fixed Chat Dock (`stBottom` — fix stark white bar in Dark Mode!) */
+        div[data-testid="stBottom"] {{
+            background: transparent !important;
+        }}
+        div[data-testid="stBottom"] > div {{
+            background: {'linear-gradient(180deg, rgba(13, 10, 20, 0.0) 0%, rgba(13, 10, 20, 0.90) 34%, #0D0A14 100%)' if is_dark else 'linear-gradient(180deg, rgba(247, 246, 250, 0.0) 0%, rgba(247, 246, 250, 0.90) 34%, #F7F6FA 100%)'} !important;
+            background-color: transparent !important;
+        }}
+        div[data-testid="stBottomBlockContainer"] {{
+            background: transparent !important;
+            padding-top: 12px !important;
+            padding-bottom: 18px !important;
+            max-width: 920px !important;
+        }}
+        div[data-testid="stChatInput"],
         div[data-testid="stChatInput"] > div {{
             background-color: {input_bg} !important;
-            border-color: var(--ml-border-strong) !important;
+            border: 1.5px solid var(--ml-border-strong) !important;
+            border-radius: 16px !important;
+            box-shadow: {'0 10px 30px -6px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(244, 114, 182, 0.10)' if is_dark else '0 8px 24px -6px rgba(24, 16, 36, 0.10)'} !important;
+            transition: border-color 180ms ease, box-shadow 180ms ease !important;
+        }}
+        div[data-testid="stChatInput"] > div:focus-within {{
+            border-color: var(--ml-primary) !important;
+            box-shadow: {'0 10px 30px -6px rgba(0, 0, 0, 0.72), 0 0 0 3px rgba(244, 114, 182, 0.22)' if is_dark else '0 8px 26px -6px rgba(194, 24, 91, 0.16), 0 0 0 3px rgba(194, 24, 91, 0.14)'} !important;
+        }}
+        div[data-testid="stChatInput"] textarea {{
+            background-color: transparent !important;
+            color: var(--ml-ink) !important;
+        }}
+        button[data-testid="stChatInputSubmitButton"]:disabled {{
+            background-color: var(--ml-surface-alt) !important;
+            color: var(--ml-muted) !important;
+            border: 1px solid var(--ml-border-strong) !important;
+            border-radius: 11px !important;
+        }}
+        button[data-testid="stChatInputSubmitButton"]:disabled svg {{
+            fill: var(--ml-muted) !important;
+            color: var(--ml-muted) !important;
+        }}
+        button[data-testid="stChatInputSubmitButton"]:not(:disabled) {{
+            background: linear-gradient(135deg, #D81B60 0%, #AD1457 100%) !important;
+            color: #FFFFFF !important;
+            border: 1px solid #AD1457 !important;
+            border-radius: 11px !important;
+        }}
+        button[data-testid="stChatInputSubmitButton"]:not(:disabled) svg {{
+            fill: #FFFFFF !important;
+            color: #FFFFFF !important;
         }}
 
         /* ==============================================================
@@ -1508,7 +1644,9 @@ def inject_global_css(theme_mode: str = "light", show_sidebar: bool = True) -> N
         main div[data-testid="stPopover"] > div > button,
         main div[data-testid="stPopover"] button[data-testid="stPopoverButton"],
         div[data-testid="stDialog"] button[data-testid="stBaseButton-secondary"],
-        div[data-testid="stPopoverBody"] button[data-testid="stBaseButton-secondary"] {{
+        div[data-testid="stDialog"] button[data-testid="stBaseButton-secondaryFormSubmit"],
+        div[data-testid="stPopoverBody"] button[data-testid="stBaseButton-secondary"],
+        div[data-testid="stPopoverBody"] button[data-testid="stBaseButton-secondaryFormSubmit"] {{
             background-color: {btn_bg} !important;
             color: var(--ml-ink) !important;
             border: 1px solid var(--ml-border-strong) !important;
@@ -1521,7 +1659,9 @@ def inject_global_css(theme_mode: str = "light", show_sidebar: bool = True) -> N
         main div[data-testid="stPopover"] > div > button *,
         main div[data-testid="stPopover"] button[data-testid="stPopoverButton"] *,
         div[data-testid="stDialog"] button[data-testid="stBaseButton-secondary"] *,
-        div[data-testid="stPopoverBody"] button[data-testid="stBaseButton-secondary"] * {{
+        div[data-testid="stDialog"] button[data-testid="stBaseButton-secondaryFormSubmit"] *,
+        div[data-testid="stPopoverBody"] button[data-testid="stBaseButton-secondary"] *,
+        div[data-testid="stPopoverBody"] button[data-testid="stBaseButton-secondaryFormSubmit"] * {{
             color: var(--ml-ink) !important;
             fill: var(--ml-ink) !important;
         }}
@@ -1530,7 +1670,9 @@ def inject_global_css(theme_mode: str = "light", show_sidebar: bool = True) -> N
         main div[data-testid="stPopover"] > div > button:hover,
         main div[data-testid="stPopover"] button[data-testid="stPopoverButton"]:hover,
         div[data-testid="stDialog"] button[data-testid="stBaseButton-secondary"]:hover,
-        div[data-testid="stPopoverBody"] button[data-testid="stBaseButton-secondary"]:hover {{
+        div[data-testid="stDialog"] button[data-testid="stBaseButton-secondaryFormSubmit"]:hover,
+        div[data-testid="stPopoverBody"] button[data-testid="stBaseButton-secondary"]:hover,
+        div[data-testid="stPopoverBody"] button[data-testid="stBaseButton-secondaryFormSubmit"]:hover {{
             border-color: var(--ml-primary) !important;
             background-color: {btn_hover_bg} !important;
             transform: translateY(-1px) !important;
@@ -1540,7 +1682,9 @@ def inject_global_css(theme_mode: str = "light", show_sidebar: bool = True) -> N
         main div[data-testid="stPopover"] > div > button:hover *,
         main div[data-testid="stPopover"] button[data-testid="stPopoverButton"]:hover *,
         div[data-testid="stDialog"] button[data-testid="stBaseButton-secondary"]:hover *,
-        div[data-testid="stPopoverBody"] button[data-testid="stBaseButton-secondary"]:hover * {{
+        div[data-testid="stDialog"] button[data-testid="stBaseButton-secondaryFormSubmit"]:hover *,
+        div[data-testid="stPopoverBody"] button[data-testid="stBaseButton-secondary"]:hover *,
+        div[data-testid="stPopoverBody"] button[data-testid="stBaseButton-secondaryFormSubmit"]:hover * {{
             color: var(--ml-primary) !important;
             fill: var(--ml-primary) !important;
         }}
