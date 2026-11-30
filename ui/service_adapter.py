@@ -58,6 +58,15 @@ from src.chat_store import (
     rename_chat_session,
     set_pin_chat_session,
 )
+from src.income_store import (
+    clamp_pay_day,
+    compute_fixed_cashflow_summary,
+    delete_fixed_income,
+    insert_fixed_income,
+    load_fixed_incomes,
+    next_expected_pay_date,
+    update_fixed_income,
+)
 from src.categorization import (
     categorize_transactions as _backend_categorize,
     classify_confidence_level,
