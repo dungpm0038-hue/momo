@@ -376,9 +376,11 @@ def init_db(db_path: Path = DEFAULT_DB_PATH) -> Path:
         conn.commit()
     from src.auth import ensure_auth_schema
     from src.avatar_store import ensure_avatar_schema
+    from src.chat_store import ensure_chat_schema
 
     ensure_auth_schema(db_path)
     ensure_avatar_schema(db_path)
+    ensure_chat_schema(db_path)
     return db_path
 
 

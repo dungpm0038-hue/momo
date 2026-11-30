@@ -47,6 +47,17 @@ from src.avatar_store import (
     save_uploaded_user_avatar,
     select_preset_user_avatar,
 )
+from src.chat_store import (
+    append_chat_message,
+    clear_all_user_chats,
+    create_chat_session,
+    delete_chat_session,
+    get_chat_session,
+    list_chat_sessions,
+    load_chat_messages,
+    rename_chat_session,
+    set_pin_chat_session,
+)
 from src.categorization import (
     categorize_transactions as _backend_categorize,
     classify_confidence_level,
