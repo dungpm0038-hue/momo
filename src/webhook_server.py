@@ -142,7 +142,7 @@ def _analyze_structured_transfer(
         parsed["description"] = f"{parsed['bank_name']} · {memo[:64]}" if memo else f"Giao dịch {parsed['bank_name']}"
         return parsed
 
-    cat, conf, method = predict_single_transaction(f"{bank_name} {memo}", tx_type)
+    cat, conf, method = predict_single_transaction(f"{bank_name} {memo}", tx_type, amount=abs(float(amount)))
     return {
         "bank_name": bank_name,
         "date": tx_date,

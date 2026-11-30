@@ -8,8 +8,13 @@ from typing import Any
 import pandas as pd
 
 from src.ai_advisor import ask_advisor as _backend_ask_advisor
-from src.analysis import analyze_spending as _backend_analyze_spending
-from src.analysis import get_previous_month
+from src.analysis import (
+    analyze_spending as _backend_analyze_spending,
+    financial_overview,
+    get_previous_month,
+    monthly_cashflow,
+    spending_by_category,
+)
 from src.auth import (
     authenticate_user,
     complete_user_onboarding,
@@ -27,8 +32,13 @@ from src.auth import (
     update_user_budget,
     update_user_profile,
 )
-from src.categorization import categorize_transactions as _backend_categorize
-from src.categorization import evaluate_categorization_model as _backend_eval_ml
+from src.categorization import (
+    categorize_transactions as _backend_categorize,
+    classify_confidence_level,
+    evaluate_categorization_model as _backend_eval_ml,
+    evaluate_multifeature_classifier,
+    predict_transaction_detail as classify_transaction_detail,
+)
 from src.data_processing import (
     can_view_bill_for_row,
     clean_transactions as _backend_clean,
@@ -71,7 +81,11 @@ from src.email_bank_sync import (
     simulate_bank_email_preview,
     simulate_bank_email_scan,
 )
-from src.forecasting import forecast_cashflow as _backend_forecast
+from src.forecasting import (
+    forecast_cashflow as _backend_forecast,
+    forecast_category_expenses,
+    forecast_monthly_cashflow_wma,
+)
 from src.webhook_server import (
     ensure_webhook_server_running,
     get_webhook_base_url,
@@ -313,6 +327,8 @@ __all__ = [
     "ask_advisor",
     "authenticate_user",
     "can_view_bill_for_row",
+    "classify_confidence_level",
+    "classify_transaction_detail",
     "complete_user_onboarding",
     "compute_overview_metrics",
     "create_user_session",
@@ -323,10 +339,14 @@ __all__ = [
     "effective_period_budget",
     "ensure_email_watcher_running",
     "ensure_webhook_server_running",
+    "evaluate_multifeature_classifier",
     "exchange_google_oauth_code",
     "filter_by_month",
     "filter_transactions_by_period",
+    "financial_overview",
     "forecast_cashflow",
+    "forecast_category_expenses",
+    "forecast_monthly_cashflow_wma",
     "get_app_setting",
     "get_available_months",
     "get_backend_status",
@@ -352,6 +372,7 @@ __all__ = [
     "list_google_accounts",
     "load_fixed_expenses",
     "load_transactions_from_db",
+    "monthly_cashflow",
     "preview_user_bank_emails",
     "regenerate_webhook_token",
     "register_user",
@@ -368,6 +389,7 @@ __all__ = [
     "sign_in_with_google_profile",
     "simulate_bank_email_preview",
     "simulate_bank_email_scan",
+    "spending_by_category",
     "summarize_transaction_totals",
     "update_fixed_expense",
     "update_transaction_category",

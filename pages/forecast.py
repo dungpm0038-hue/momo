@@ -385,3 +385,58 @@ def render(
                         variant="warning" if r["is_subscription"] else "primary",
                         theme_mode=theme_mode,
                     )
+
+    cat_fc_df = forecast.get("category_forecast")
+    wma_fc = forecast.get("monthly_wma_forecast") or {}
+    if isinstance(cat_fc_df, pd.DataFrame) and not cat_fc_df.empty:
+        st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
+        with st.container(border=True):
+            fc_month_lbl = wma_fc.get("forecast_month") or ("tháng tới" if lang == "vi" else "next month")
+            months_used = int(wma_fc.get("history_months_used", 0))
+            sub_txt = (
+                f"Dự báo Weighted Moving Average cho {fc_month_lbl} (dựa trên {months_used} tháng hoàn chỉnh gần nhất)"
+                if lang == "vi"
+                else f"Weighted Moving Average forecast for {fc_month_lbl} (based on last {months_used} complete month(s))"
+            )
+            render_section_header(
+                "Dự báo chi tiêu theo danh mục" if lang == "vi" else "Predicted Expense by Category",
+                sub_txt,
+                icon_name="pie_chart",
+                theme_mode=theme_mode,
+            )
+            wm1, wm2, wm3 = st.columns(3)
+            wm1.metric(
+                "Thu dự kiến (WMA)" if lang == "vi" else "Predicted Income (WMA)",
+                format_vnd(wma_fc.get("predicted_income", 0.0)),
+            )
+            wm2.metric(
+                "Chi dự kiến (WMA)" if lang == "vi" else "Predicted Expense (WMA)",
+                format_vnd(wma_fc.get("predicted_expense", 0.0)),
+            )
+            wm3.metric(
+                "Dòng tiền ròng dự kiến" if lang == "vi" else "Predicted Net Cashflow",
+                format_vnd(wma_fc.get("predicted_net_cashflow", 0.0), show_sign=True),
+            )
+            if wma_fc.get("warning"):
+                st.caption(f"⚠️ {wma_fc['warning']}")
+
+            total_cat_fc = float(cat_fc_df["predicted_expense"].sum())
+            rows_html = []
+            for _, row in cat_fc_df.iterrows():
+                cat_name = html.escape(cat_label(str(row["category"]), lang))
+                pred_val = float(row["predicted_expense"])
+                share_pct = (pred_val / total_cat_fc * 100.0) if total_cat_fc > 0 else 0.0
+                bar_w = max(2.0, min(100.0, share_pct))
+                rows_html.append(
+                    f"<div style='padding:10px 12px;border:1px solid {p['border']};border-radius:10px;background:{p['surface_alt']};margin-bottom:8px;'>"
+                    f"<div style='display:flex;justify-content:space-between;align-items:center;gap:8px;'>"
+                    f"<span style='font-weight:600;color:{p['ink']};font-size:0.9rem;'>{cat_name}</span>"
+                    f"<span class='ml-num' style='font-weight:700;color:{p['primary']};font-size:0.92rem;'>{html.escape(format_vnd(pred_val))} "
+                    f"<span style='font-weight:500;color:{p['muted']};font-size:0.8rem;'>({share_pct:.1f}%)</span></span>"
+                    f"</div>"
+                    f"<div style='height:6px;border-radius:999px;background:{p['border']};margin-top:6px;overflow:hidden;'>"
+                    f"<div style='height:100%;width:{bar_w:.1f}%;background:{p['primary']};border-radius:999px;'></div>"
+                    f"</div>"
+                    f"</div>"
+                )
+            st.markdown("".join(rows_html), unsafe_allow_html=True)

@@ -15,7 +15,11 @@ import re
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from src.categorization import predict_single_transaction, strip_vietnamese_accents
+from src.categorization import (
+    classify_confidence_level,
+    predict_single_transaction,
+    strip_vietnamese_accents,
+)
 from src.llm_client import generate_gemini_vision, generate_universal_reply, resolve_saved_api_key
 
 INCOME_KEYWORDS = (
@@ -505,7 +509,7 @@ def _extract_quick_text_with_llm(raw_text: str, api_key: str) -> list[dict[str, 
             if tx_type == "income":
                 cat = "Income"
             elif cat not in valid_cats:
-                cat, _, _ = predict_single_transaction(desc, tx_type)
+                cat, _, _ = predict_single_transaction(desc, tx_type, amount=amt)
             parsed_out.append(
                 {
                     "date": tx_date,
@@ -545,7 +549,7 @@ def parse_quick_text(raw_text: str, api_key: str = "", use_ai: bool = True) -> l
         tx_type = _infer_semantic_direction(clause)
         tx_date = _detect_date_from_text(clause)
         desc_clean = _condense_core_description(remainder, tx_type)
-        cat, conf, method = predict_single_transaction(f"{desc_clean} {clause}", tx_type)
+        cat, conf, method = predict_single_transaction(f"{desc_clean} {clause}", tx_type, amount=amt)
         local_results.append(
             {
                 "date": tx_date,
@@ -554,6 +558,8 @@ def parse_quick_text(raw_text: str, api_key: str = "", use_ai: bool = True) -> l
                 "type": tx_type,
                 "category": cat,
                 "confidence": conf,
+                "confidence_level": classify_confidence_level(conf),
+                "needs_confirmation": bool(conf < 0.5),
                 "method": method,
                 "source_type": "quick_text",
                 "transfer_memo": "",
@@ -689,7 +695,7 @@ def parse_bank_notification(
     # Strip technical bank routing noise (e.g. 'MBVCB.12345.6789 ', 'IBFT ') ONLY for display/ML, keeping raw `memo` intact
     clean_memo_display = re.sub(r"^(?:MBVCB\.\d+(?:\.\d+)*|IBFT|QR\s*-\s*)\s*", "", memo, flags=re.IGNORECASE).strip(" .:-") or memo
     short_desc = f"{bank_name} · {clean_memo_display[:64]}" if clean_memo_display else f"Giao dịch {bank_name}"
-    cat, conf, method = predict_single_transaction(f"{bank_name} {clean_memo_display}", tx_type)
+    cat, conf, method = predict_single_transaction(f"{bank_name} {clean_memo_display}", tx_type, amount=amount)
 
     # 4. AI Contextual Analysis of Transfer Content
     budget_pct = (amount / monthly_budget * 100.0) if monthly_budget > 0 else 0.0
@@ -928,7 +934,7 @@ def parse_bill_image(
                     if tx_type == "income":
                         cat = "Income"
                     elif cat not in {"Food", "Shopping", "Transport", "Bills", "Entertainment", "Other"}:
-                        cat, _, _ = predict_single_transaction(f"{merchant} {memo} {items} {handwritten}", tx_type)
+                        cat, _, _ = predict_single_transaction(f"{merchant} {memo} {items} {handwritten}", tx_type, amount=amt)
 
                     raw_dt = str(data.get("date") or "").strip()
                     tx_date = _detect_date_from_text(raw_dt) if raw_dt else today_str
@@ -979,7 +985,7 @@ def parse_bill_image(
         if not desc_guess:
             desc_guess = "Hóa đơn / Biên lai"
 
-    cat, conf, _ = predict_single_transaction(desc_guess, "expense")
+    cat, conf, _ = predict_single_transaction(desc_guess, "expense", amount=amt_guess)
     err_detail = f" (Chi tiết: {vision_err})" if vision_err else ""
     fallback_note = (
         f"Không gọi được nhận diện ảnh trực tuyến{err_detail}. Bạn hãy kiểm tra khóa tại trang **Cài đặt & Ngân sách** hoặc chỉnh nhanh số tiền và nội dung bên dưới trước khi lưu."

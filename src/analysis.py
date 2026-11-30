@@ -361,3 +361,94 @@ def analyze_spending(
         "micro_spending": micro_info,
         "recurring_monthly_total": float(recurring_df["avg_amount"].sum()) if not recurring_df.empty else 0.0,
     }
+
+
+def prepare_analysis_data(source: Any) -> pd.DataFrame:
+    """Load and sanitize a 5-column transaction CSV or DataFrame for standalone financial analysis."""
+    df = source.copy() if isinstance(source, pd.DataFrame) else pd.read_csv(source)
+    required_columns = ["date", "description", "amount", "type", "category"]
+    for col in required_columns:
+        if col not in df.columns:
+            raise ValueError(f"Missing column: {col}")
+
+    out = df.copy()
+    out["date"] = pd.to_datetime(out["date"], errors="coerce")
+    out["amount"] = pd.to_numeric(out["amount"], errors="coerce")
+    out["type"] = out["type"].astype(str).str.strip().str.lower()
+    out["category"] = out["category"].fillna("Uncategorized").astype(str).str.strip()
+    out.loc[out["category"] == "", "category"] = "Uncategorized"
+
+    out = out.dropna(subset=["date", "amount"])
+    out = out[(out["amount"] > 0) & (out["type"].isin(["income", "expense"]))].copy()
+    return out
+
+
+def financial_overview(df: pd.DataFrame) -> dict[str, float | int]:
+    """Compute overall income, expense, net cashflow, savings rate (%), and transaction count."""
+    if df is None or df.empty:
+        return {
+            "total_income": 0.0,
+            "total_expense": 0.0,
+            "net_cashflow": 0.0,
+            "savings_rate": 0.0,
+            "total_transactions": 0,
+        }
+    tx_type = df["type"].astype(str).str.strip().str.lower()
+    amounts = pd.to_numeric(df["amount"], errors="coerce").fillna(0.0)
+    total_income = float(amounts.loc[tx_type == "income"].sum())
+    total_expense = float(amounts.loc[tx_type == "expense"].sum())
+    net_cashflow = total_income - total_expense
+    savings_rate = (net_cashflow / total_income * 100.0) if total_income > 0 else 0.0
+    return {
+        "total_income": total_income,
+        "total_expense": total_expense,
+        "net_cashflow": net_cashflow,
+        "savings_rate": savings_rate,
+        "total_transactions": int(len(df)),
+    }
+
+
+def spending_by_category(df: pd.DataFrame) -> pd.DataFrame:
+    """Aggregate total spending, transaction count, and percentage share by category."""
+    cols = ["category", "total_spending", "transaction_count", "percentage"]
+    if df is None or df.empty:
+        return pd.DataFrame(columns=cols)
+    tx_type = df["type"].astype(str).str.strip().str.lower()
+    expenses = df.loc[tx_type == "expense"].copy()
+    if expenses.empty:
+        return pd.DataFrame(columns=cols)
+    expenses["amount"] = pd.to_numeric(expenses["amount"], errors="coerce").fillna(0.0)
+    result = (
+        expenses.groupby("category")
+        .agg(total_spending=("amount", "sum"), transaction_count=("amount", "count"))
+        .reset_index()
+    )
+    total = float(result["total_spending"].sum())
+    result["percentage"] = (result["total_spending"] / total * 100.0) if total > 0 else 0.0
+    return result.sort_values(by="total_spending", ascending=False).reset_index(drop=True)
+
+
+def monthly_cashflow(df: pd.DataFrame) -> pd.DataFrame:
+    """Compute monthly total income, total expense, and net cashflow per YYYY-MM period."""
+    cols = ["month", "total_income", "total_expense", "net_cashflow"]
+    if df is None or df.empty:
+        return pd.DataFrame(columns=cols)
+    data = df.copy()
+    data["date"] = pd.to_datetime(data["date"], errors="coerce")
+    data = data.dropna(subset=["date"])
+    if data.empty:
+        return pd.DataFrame(columns=cols)
+    data["month"] = data["date"].dt.to_period("M").astype(str)
+    tx_type = data["type"].astype(str).str.strip().str.lower()
+    amounts = pd.to_numeric(data["amount"], errors="coerce").fillna(0.0)
+    data["income_amount"] = np.where(tx_type == "income", amounts, 0.0)
+    data["expense_amount"] = np.where(tx_type == "expense", amounts, 0.0)
+    result = (
+        data.groupby("month")
+        .agg(total_income=("income_amount", "sum"), total_expense=("expense_amount", "sum"))
+        .reset_index()
+        .sort_values("month")
+        .reset_index(drop=True)
+    )
+    result["net_cashflow"] = result["total_income"] - result["total_expense"]
+    return result

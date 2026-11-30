@@ -318,8 +318,10 @@ def extract_bank_email_with_ai(
                     if tx_type == "income":
                         cat = "Income"
                     elif cat not in CANONICAL_EXPENSE_CATEGORIES or cat == "Other":
-                        sem_cat, _, sem_method = predict_single_transaction(f"{bank_name} {desc} {memo}", tx_type)
-                        if cat not in CANONICAL_EXPENSE_CATEGORIES or sem_method != "Scikit-learn ML":
+                        sem_cat, _, sem_method = predict_single_transaction(
+                            f"{bank_name} {desc} {memo}", tx_type, amount=amt
+                        )
+                        if cat not in CANONICAL_EXPENSE_CATEGORIES or not sem_method.startswith("Scikit-learn"):
                             cat = sem_cat
                     tx_date = str(data.get("date") or today_str).strip()
                     if not re.match(r"^20\d{2}-\d{2}-\d{2}$", tx_date):

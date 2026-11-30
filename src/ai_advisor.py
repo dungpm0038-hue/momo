@@ -193,6 +193,32 @@ def _build_recurring_chart(recurring_df: pd.DataFrame) -> go.Figure | None:
     return fig
 
 
+def _build_category_forecast_chart(cat_fc_df: pd.DataFrame) -> go.Figure | None:
+    if cat_fc_df is None or cat_fc_df.empty:
+        return None
+    top = cat_fc_df.head(6).iloc[::-1]
+    labels = [_cat_vi(c) for c in top["category"]]
+    colors = [CAT_COLORS.get(c, "#64748B") for c in top["category"]]
+    cd = [format_vnd(v) for v in top["predicted_expense"]]
+    fig = go.Figure(
+        go.Bar(
+            x=top["predicted_expense"],
+            y=labels,
+            customdata=cd,
+            orientation="h",
+            marker=dict(color=colors, cornerradius=6),
+            text=[format_vnd_short(v) for v in top["predicted_expense"]],
+            textposition="outside",
+            hovertemplate="<b>%{y}</b><br>Dự báo tháng tới: %{customdata}<extra></extra>",
+        )
+    )
+    _style_mini_fig(fig, height=250, show_legend=False)
+    tv, tt = compute_vnd_ticks(top["predicted_expense"].tolist(), include_zero=True)
+    fig.update_xaxes(tickmode="array", tickvals=tv, ticktext=tt)
+    fig.update_layout(margin=dict(l=12, r=70, t=12, b=12))
+    return fig
+
+
 def _period_text(selected_month: str) -> str:
     if selected_month == "ALL":
         return "Tất cả các tháng"
@@ -287,9 +313,26 @@ def _choose_chart_and_facts(
     elif any(k in q for k in ["tiết kiệm", "cắt giảm", "giảm chi", "ngân sách", "save an extra", "budget"]):
         intent = "savings"
         chart = _build_category_chart(breakdown)
+    elif any(k in q for k in ["dự báo", "tháng tới", "tháng sau", "tương lai", "forecast", "next month"]):
+        intent = "forecast"
+        chart = _build_category_forecast_chart(forecast.get("category_forecast")) or _build_category_chart(breakdown)
     elif any(k in q for k in ["sức khỏe tài chính", "tóm tắt", "tổng quan", "số dư của tôi", "chi tiêu của tôi", "financial health", "summarize my"]):
         intent = "summary"
         chart = _build_category_chart(breakdown)
+
+    monthly_wma = forecast.get("monthly_wma_forecast") or {}
+    cat_fc_df = forecast.get("category_forecast")
+    cat_fc_items = (
+        [
+            {
+                "category": _cat_vi(str(r["category"])),
+                "predicted_expense_vnd": round(float(r["predicted_expense"])),
+            }
+            for _, r in cat_fc_df.iterrows()
+        ]
+        if isinstance(cat_fc_df, pd.DataFrame) and not cat_fc_df.empty
+        else []
+    )
 
     facts = {
         "period": _period_text(selected_month),
@@ -352,6 +395,13 @@ def _choose_chart_and_facts(
             "overrun_risk_pct": int(forecast["overrun_risk"]),
             "status": forecast["status_label"],
             "balance_30d_vnd": round(forecast["balance_30d_base"]),
+            "wma_forecast_month": str(monthly_wma.get("forecast_month", "")),
+            "wma_predicted_income_vnd": round(float(monthly_wma.get("predicted_income", 0.0))),
+            "wma_predicted_expense_vnd": round(float(monthly_wma.get("predicted_expense", 0.0))),
+            "wma_predicted_net_cashflow_vnd": round(float(monthly_wma.get("predicted_net_cashflow", 0.0))),
+            "wma_history_months_used": int(monthly_wma.get("history_months_used", 0)),
+            "wma_warning": monthly_wma.get("warning"),
+            "category_forecast": cat_fc_items,
         },
         "whatif_simulation": whatif_data,
         "_spending_raw": spending,
@@ -521,6 +571,23 @@ def _build_offline_grounded_answer(
             f"Tổng chi linh hoạt (Mua sắm, Ăn uống, Giải trí) trong {period_text} là **{format_vnd(disc_total)}**. Đề xuất phân bổ cắt giảm:\n\n"
             f"{plan_md}\n\n"
             "Mẹo: Bạn có thể vào trang **Dự báo tài chính** để kéo thử thanh trượt cắt giảm từng nhóm và xem số dư cuối tháng thay đổi ngay lập tức."
+        )
+
+    if intent == "forecast":
+        fc = facts["forecast"]
+        cat_fc_lines = "\n".join(
+            f"- **{item['category']}**: dự kiến **{format_vnd(item['predicted_expense_vnd'])}**"
+            for item in fc.get("category_forecast", [])[:6]
+        ) or "- Chưa đủ dữ liệu lịch sử để tách dự báo theo từng danh mục."
+        warn_note = f"\n\n*Lưu ý dữ liệu:* {fc['wma_warning']}" if fc.get("wma_warning") else ""
+        fc_mo = fc.get("wma_forecast_month") or "tháng tới"
+        return (
+            f"### Dự báo dòng tiền & chi tiêu theo danh mục ({fc_mo})\n\n"
+            f"- **Thu nhập dự kiến (WMA {fc.get('wma_history_months_used', 0)} tháng):** `{format_vnd(fc.get('wma_predicted_income_vnd', 0))}`\n"
+            f"- **Chi tiêu dự kiến (WMA):** `{format_vnd(fc.get('wma_predicted_expense_vnd', 0))}`\n"
+            f"- **Dòng tiền ròng dự kiến:** **`{format_vnd(fc.get('wma_predicted_net_cashflow_vnd', 0), show_sign=True)}`**\n"
+            f"- **Dự báo số dư cuối tháng hiện tại:** `{format_vnd(fc['eom_balance_vnd'])}` (*{fc['status']}*)\n\n"
+            f"**Dự báo chi tiêu tháng tới theo từng danh mục:**\n{cat_fc_lines}{warn_note}"
         )
 
     fc = facts["forecast"]
