@@ -1776,7 +1776,9 @@ def inject_global_css(theme_mode: str = "light", show_sidebar: bool = True) -> N
         main button[data-testid="stBaseButton-primary"]:hover,
         main button[data-testid="stBaseButton-primaryFormSubmit"]:hover,
         div[data-testid="stDialog"] button[data-testid="stBaseButton-primary"]:hover,
-        div[data-testid="stPopoverBody"] button[data-testid="stBaseButton-primary"]:hover {{
+        div[data-testid="stDialog"] button[data-testid="stBaseButton-primaryFormSubmit"]:hover,
+        div[data-testid="stPopoverBody"] button[data-testid="stBaseButton-primary"]:hover,
+        div[data-testid="stPopoverBody"] button[data-testid="stBaseButton-primaryFormSubmit"]:hover {{
             transform: translateY(-1px) !important;
             box-shadow: 0 6px 16px rgba(216, 27, 96, 0.36) !important;
             filter: brightness(1.05) !important;
@@ -1839,8 +1841,43 @@ def inject_global_css(theme_mode: str = "light", show_sidebar: bool = True) -> N
             color: var(--ml-primary) !important;
             fill: var(--ml-primary) !important;
         }}
-        main button[data-testid="stBaseButton-tertiary"] * {{
+        main button[data-testid="stBaseButton-tertiary"],
+        main button[data-testid="stBaseButton-tertiaryFormSubmit"],
+        div[data-testid="stDialog"] button[data-testid="stBaseButton-tertiary"],
+        div[data-testid="stDialog"] button[data-testid="stBaseButton-tertiaryFormSubmit"],
+        div[data-testid="stPopoverBody"] button[data-testid="stBaseButton-tertiary"],
+        div[data-testid="stPopoverBody"] button[data-testid="stBaseButton-tertiaryFormSubmit"] {{
+            background-color: transparent !important;
             color: var(--ml-ink-sec) !important;
+            border: 1px solid transparent !important;
+            border-radius: 10px !important;
+        }}
+        main button[data-testid="stBaseButton-tertiary"] *,
+        main button[data-testid="stBaseButton-tertiaryFormSubmit"] *,
+        div[data-testid="stDialog"] button[data-testid="stBaseButton-tertiary"] *,
+        div[data-testid="stDialog"] button[data-testid="stBaseButton-tertiaryFormSubmit"] *,
+        div[data-testid="stPopoverBody"] button[data-testid="stBaseButton-tertiary"] *,
+        div[data-testid="stPopoverBody"] button[data-testid="stBaseButton-tertiaryFormSubmit"] * {{
+            color: var(--ml-ink-sec) !important;
+            fill: var(--ml-ink-sec) !important;
+        }}
+        main button[data-testid="stBaseButton-tertiary"]:hover,
+        main button[data-testid="stBaseButton-tertiaryFormSubmit"]:hover,
+        div[data-testid="stDialog"] button[data-testid="stBaseButton-tertiary"]:hover,
+        div[data-testid="stDialog"] button[data-testid="stBaseButton-tertiaryFormSubmit"]:hover,
+        div[data-testid="stPopoverBody"] button[data-testid="stBaseButton-tertiary"]:hover,
+        div[data-testid="stPopoverBody"] button[data-testid="stBaseButton-tertiaryFormSubmit"]:hover {{
+            background-color: var(--ml-surface-alt) !important;
+            color: var(--ml-primary) !important;
+        }}
+        main button[data-testid="stBaseButton-tertiary"]:hover *,
+        main button[data-testid="stBaseButton-tertiaryFormSubmit"]:hover *,
+        div[data-testid="stDialog"] button[data-testid="stBaseButton-tertiary"]:hover *,
+        div[data-testid="stDialog"] button[data-testid="stBaseButton-tertiaryFormSubmit"]:hover *,
+        div[data-testid="stPopoverBody"] button[data-testid="stBaseButton-tertiary"]:hover *,
+        div[data-testid="stPopoverBody"] button[data-testid="stBaseButton-tertiaryFormSubmit"]:hover * {{
+            color: var(--ml-primary) !important;
+            fill: var(--ml-primary) !important;
         }}
 
         /* ==============================================================
@@ -1860,7 +1897,7 @@ def inject_global_css(theme_mode: str = "light", show_sidebar: bool = True) -> N
             min-width: 54px !important;
             padding: 0 !important;
             border-radius: 9999px !important;
-            background: linear-gradient(145deg, #EC4899 0%, #C2185B 55%, #880E4F 100%) !important;
+            background: linear-gradient(145deg, #C2185B 0%, #AD1457 55%, #880E4F 100%) !important;
             color: #FFFFFF !important;
             border: 1.5px solid rgba(255,255,255,0.35) !important;
             box-shadow: 0 10px 26px -4px rgba(194, 24, 91, 0.55) !important;
@@ -1885,6 +1922,7 @@ def inject_global_css(theme_mode: str = "light", show_sidebar: bool = True) -> N
         }}
         div[data-testid="stPopoverBody"] {{
             background-color: var(--ml-surface) !important;
+            color: var(--ml-ink) !important;
             border: 1px solid var(--ml-border-strong) !important;
             border-radius: 16px !important;
             min-width: 350px !important;

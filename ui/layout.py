@@ -379,13 +379,8 @@ def _sign_out_user(*, all_devices: bool = False, keep_recent: bool = True) -> No
     st.session_state["active_page"] = "overview"
 
 
-@st.dialog(
-    "Xác nhận đăng xuất",
-    icon=":material/logout:",
-    on_dismiss=_dismiss_logout_confirm_modal,
-)
-def render_logout_confirm_dialog(user: dict, theme_mode: str, lang: str = "vi") -> None:
-    """Social-app-style Sign Out confirmation modal preventing accidental sign-out."""
+def _logout_confirm_dialog_body(user: dict, theme_mode: str, lang: str = "vi") -> None:
+    """Shared body for the Social-app-style Sign Out confirmation modal."""
     p = get_palette(theme_mode)
     disp_name = user.get("full_name") or user.get("email") or "User"
     av_html = render_user_avatar_html(user, size=48, border_css=f"2px solid {p['primary_border']}")
@@ -447,6 +442,32 @@ def render_logout_confirm_dialog(user: dict, theme_mode: str, lang: str = "vi") 
     ):
         st.session_state["show_logout_confirm_modal"] = False
         st.rerun()
+
+
+@st.dialog(
+    "Xác nhận đăng xuất",
+    icon=":material/logout:",
+    on_dismiss=_dismiss_logout_confirm_modal,
+)
+def _render_logout_confirm_dialog_vi(user: dict, theme_mode: str, lang: str = "vi") -> None:
+    _logout_confirm_dialog_body(user, theme_mode, lang)
+
+
+@st.dialog(
+    "Confirm Sign Out",
+    icon=":material/logout:",
+    on_dismiss=_dismiss_logout_confirm_modal,
+)
+def _render_logout_confirm_dialog_en(user: dict, theme_mode: str, lang: str = "en") -> None:
+    _logout_confirm_dialog_body(user, theme_mode, lang)
+
+
+def render_logout_confirm_dialog(user: dict, theme_mode: str, lang: str = "vi") -> None:
+    """Social-app-style Sign Out confirmation modal preventing accidental sign-out."""
+    if str(lang or "vi").lower() == "en":
+        _render_logout_confirm_dialog_en(user, theme_mode, lang)
+    else:
+        _render_logout_confirm_dialog_vi(user, theme_mode, lang)
 
 
 def _open_bank_preview_batch(preview_res: dict) -> None:
