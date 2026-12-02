@@ -772,7 +772,9 @@ def inject_global_css(theme_mode: str = "light", show_sidebar: bool = True) -> N
 
         /* Hide overlapping "Press Enter to apply / submit form" overlay & zero-height JS bridge iframes */
         div[data-testid="InputInstructions"],
-        div:has(> div[data-testid="InputInstructions"]) {{
+        #stChatInputInstructions,
+        div[data-testid="stTextInput"] > div:has(> div[data-testid="InputInstructions"]),
+        div[data-testid="stNumberInput"] > div:has(> div[data-testid="InputInstructions"]) {{
             display: none !important;
         }}
         div[data-testid="stElementContainer"]:has(iframe[height="0"]),

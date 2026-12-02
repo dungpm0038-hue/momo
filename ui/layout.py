@@ -1982,12 +1982,14 @@ def render_onboarding_screen(user: dict, theme_mode: str, lang: str) -> None:
 # ---------------------------------------------------------------------------
 def _render_quick_text_tab(user: dict, api_key: str, theme_mode: str, lang: str) -> None:
     _ = theme_mode
-    with st.form("quick_text_capture_form", clear_on_submit=True):
+    qc_ver = int(st.session_state.get("qc_quick_input_ver", 0))
+    with st.form("quick_text_capture_form", clear_on_submit=False):
         raw_quick = st.text_area(
             "quick_input",
             placeholder=t("quick_placeholder", lang),
             height=105,
             label_visibility="collapsed",
+            key=f"quick_text_input_{user['id']}_{qc_ver}",
         )
         st.caption(t("quick_hint", lang))
         sub_quick = st.form_submit_button(
@@ -1997,7 +1999,15 @@ def _render_quick_text_tab(user: dict, api_key: str, theme_mode: str, lang: str)
             width="stretch",
         )
 
-    if sub_quick and raw_quick.strip():
+    if sub_quick:
+        if not raw_quick.strip():
+            st.warning(
+                "Vui lòng nhập nội dung giao dịch (ví dụ: `nay đi ăn phở hết 50k`)."
+                if lang == "vi"
+                else "Please enter a transaction first (e.g. `lunch pho 50k`)."
+            )
+            return
+
         with st.spinner("Đang phân tích ngữ cảnh giao dịch..." if lang == "vi" else "Parsing transactions..."):
             parsed_list = parse_quick_text(raw_quick, api_key=api_key)
         if not parsed_list:
@@ -2020,12 +2030,17 @@ def _render_quick_text_tab(user: dict, api_key: str, theme_mode: str, lang: str)
                     source_type="quick_text",
                     ai_note=item["ai_note"],
                 )
+            latest_ym = str(parsed_list[-1]["date"])[:7]
+            if latest_ym and st.session_state.get("selected_month") not in ("ALL", "LAST3"):
+                st.session_state["selected_month"] = latest_ym
+            st.session_state["ov_tx_page"] = 1
+            st.session_state["qc_quick_input_ver"] = qc_ver + 1
             st.session_state.pop("transactions_df", None)
             st.session_state.pop("db_sync_sig", None)
             st.session_state["force_reload_db"] = True
             st.session_state["show_quick_capture_modal"] = False
             summary_msg = (
-                f"Đã lưu {len(parsed_list)} giao dịch: "
+                (f"Đã lưu {len(parsed_list)} giao dịch: " if lang == "vi" else f"Saved {len(parsed_list)} transaction(s): ")
                 + " · ".join(
                     f"{it['description']} ({format_vnd(it['amount'] if it['type'] == 'income' else -it['amount'], show_sign=True)} → {cat_label(it['category'], lang)})"
                     for it in parsed_list
